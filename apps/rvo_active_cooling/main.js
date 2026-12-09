@@ -3,24 +3,41 @@
 const mgu = require('./kit/mgu');
 
 const modes = {
-    OPEN: { requested: 'Open', simulated: 'Open' },
-    CLOSED: { requested: 'Dicht', simulated: 'Dicht' },
-    OEM: { requested: 'Automatisch (OEM)', simulated: 'Onbekend' },
+    OPEN: { label: 'Open', position: 'Open' },
+    CLOSED: { label: 'Dicht', position: 'Dicht' },
+    OEM: { label: 'OEM', position: 'Onbekend' },
 };
 
 mgu.run({
     start({ ui }) {
-        function showMode(mode) {
-            ui.cells('STATUS', 0, {
-                Text1stRow: 'Gevraagd: ' + mode.requested,
-                Text2ndRow: 'Simulatie: ' + mode.simulated,
-            });
+        let selection = 'OEM';
+        let pending = Promise.resolve();
+
+        function render() {
+            const selected = selection;
+            const mode = modes[selected];
+            return Promise.all([
+                ui.text('REQUESTED', 'Gevraagd: ' + mode.label),
+                ui.text('SIMULATED', 'Gesimuleerde stand: ' + mode.position),
+                ...Object.keys(modes).map((button) => {
+                    const label = modes[button].label;
+                    return ui.text(button, button === selected ? label + ' (actief)' : label);
+                }),
+            ]);
         }
 
-        for (const [button, mode] of Object.entries(modes)) {
-            ui.onClick(button, () => showMode(mode));
+        function select(button) {
+            selection = button;
+            pending = pending.then(render);
+            return pending;
         }
 
-        showMode(modes.OEM);
+        for (const button of Object.keys(modes)) {
+            ui.onClick(button, () => select(button));
+        }
+        ui.onVisible((screen, shown) => {
+            if (screen === 'MAIN' && shown) select(selection);
+        });
+        return select(selection);
     },
 });

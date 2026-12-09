@@ -2,7 +2,7 @@
   "id": "rvo_active_cooling",
   "title": "Active Cooling",
   "description": "Simulatie van de bovenste grilleklep met Open, Dicht en OEM.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "GPL-3.0-only",
   "loggingId": "ORAC",
   "mguHmi": [
@@ -17,9 +17,14 @@
       "title": "Active Cooling - simulatie",
       "items": [
         [
-          "tworow",
-          "STATUS",
-          "Gevraagd: Automatisch (OEM)"
+          "button",
+          "REQUESTED",
+          "Gevraagd: OEM"
+        ],
+        [
+          "button",
+          "SIMULATED",
+          "Gesimuleerde stand: Onbekend"
         ],
         [
           "button",

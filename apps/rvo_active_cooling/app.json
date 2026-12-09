@@ -1,8 +1,8 @@
 {
   "id": "rvo_active_cooling",
-  "title": "Actieve koeling",
-  "description": "Beide grillekleppen open houden bij stilstand op de G21 M340i.",
-  "version": "0.1.8",
+  "title": "Active Cooling",
+  "description": "Hold both grille shutters open while parked on the BMW G21 M340i.",
+  "version": "0.1.9",
   "license": "GPL-3.0-only",
   "loggingId": "ORAC",
   "mguHmi": [
@@ -14,27 +14,27 @@
     {
       "name": "MAIN",
       "kind": "menu",
-      "title": "Actieve koeling",
+      "title": "Active Cooling",
       "items": [
         [
           "button",
           "STATUS",
-          "Klepstand: onbekend"
+          "Shutter position: unknown"
         ],
         [
           "button",
           "OPEN",
-          "Open houden"
+          "Hold open"
         ],
         [
           "button",
           "OEM",
-          "BMW-regeling herstellen (OEM)"
+          "Restore BMW control (OEM)"
         ],
         [
           "button",
           "DME_TEST",
-          "Controleer diagnoseverbinding"
+          "Test diagnostic connection"
         ],
         [
           "button",

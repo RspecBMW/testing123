@@ -5,7 +5,7 @@ const { Diag, replyTo } = require('./kit/diag');
 
 const DME = 0x12;
 const FLAPS = [0x13, 0x14];
-const HOLD_MS = 2000;
+const REFRESH_MS = 1000;
 const REQUEST_TIMEOUT_MS = 1200;
 
 mgu.run({
@@ -15,6 +15,7 @@ mgu.run({
         let cancelled = false;
         let endHold;
         let armedUntil = 0;
+        let holding = false;
 
         const status = (message) => ui.text('STATUS', message);
 
@@ -63,7 +64,7 @@ mgu.run({
             if (busy) return;
             if (Date.now() > armedUntil) {
                 armedUntil = Date.now() + 10000;
-                return status('Motor uit, in P, parkeerrem aan. Druk opnieuw op Open-test.');
+                return status('Motor uit, in P, parkeerrem aan. Druk opnieuw op Open houden.');
             }
 
             armedUntil = 0;
@@ -76,16 +77,27 @@ mgu.run({
                 if (!await stationary()) {
                     message = 'Test geblokkeerd: motor uit en stilstand vereist';
                 } else if (!cancelled) {
-                    attempted = true;
-                    const first = await control(FLAPS[0], [0x03, 0x00, 0x64]);
-                    opened = first && !cancelled && await control(FLAPS[1], [0x03, 0x00, 0x64]);
-                    if (opened && !cancelled) {
+                    while (!cancelled) {
+                        attempted = true;
+                        const first = await control(FLAPS[0], [0x03, 0x00, 0x64]);
+                        opened = first && !cancelled && await control(FLAPS[1], [0x03, 0x00, 0x64]);
+                        if (!opened || cancelled) break;
+                        if (!holding) {
+                            holding = true;
+                            status('Open houden: DME bevestigt opdracht').catch(error => log.warn(String(error)));
+                        }
                         await new Promise((resolve) => {
-                            const timer = setTimeout(() => endHold(), HOLD_MS);
+                            const timer = setTimeout(() => endHold(), REFRESH_MS);
                             endHold = () => { clearTimeout(timer); endHold = null; resolve(); };
                         });
+                        if (!cancelled && !await stationary()) {
+                            message = 'Gestopt: stilstand of motorstatus ongeldig';
+                            break;
+                        }
                     }
-                    message = opened ? 'Open-opdracht bevestigd' : 'Open-opdracht onvolledig';
+                    if (message === 'Test geannuleerd') {
+                        message = cancelled ? 'Open houden gestopt' : 'Open-opdracht onvolledig';
+                    }
                 }
             } catch (error) {
                 log.warn('Open test: ' + error);
@@ -94,6 +106,7 @@ mgu.run({
                 if (attempted) {
                     message += await release() ? ' / OEM bevestigd' : ' / OEM NIET bevestigd';
                 }
+                holding = false;
                 busy = false;
             }
             return status(message);

@@ -5,8 +5,8 @@
       "id": "rvo_active_cooling",
       "kind": "app",
       "title": "Active Cooling",
-      "description": "Stilstaande openingstest voor beide grillekleppen op de G21 M340i.",
-      "version": "0.1.3",
+      "description": "Beide grillekleppen open houden bij stilstand op de G21 M340i.",
+      "version": "0.1.4",
       "mguHmi": [
         "ID7"
       ],

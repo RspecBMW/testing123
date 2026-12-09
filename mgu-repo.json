@@ -20,8 +20,9 @@
           "--omit-sdk",
           "rvo_active_cooling"
         ],
-        "output": "dist/rvo_active_cooling"
-      }
+        "output": "dist/{id}@{version}.tgz"
+      },
+      "path": "apps/rvo_active_cooling"
     }
   ]
 }

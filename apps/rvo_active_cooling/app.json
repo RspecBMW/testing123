@@ -2,7 +2,7 @@
   "id": "rvo_active_cooling",
   "title": "Active Cooling",
   "description": "Simulatie van de bovenste grilleklep met Open, Dicht en OEM.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "GPL-3.0-only",
   "loggingId": "ORAC",
   "mguHmi": [
@@ -40,8 +40,25 @@
           "button",
           "OEM",
           "OEM"
+        ],
+        [
+          "button",
+          "DME_TEST",
+          "Test DME-verbinding"
         ]
       ]
     }
-  ]
+  ],
+  "signals": {
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "_optional": "Read-only DME connection test",
+      "_instances": "SystemFunctionsInternalTasuInst1",
+      "_methods": [
+        "sendTasuRequest"
+      ],
+      "_broadcasts": [
+        "sendTasuResponse"
+      ]
+    }
+  }
 }

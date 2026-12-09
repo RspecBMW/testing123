@@ -20,7 +20,7 @@ mgu.run({
 
         async function request(service, params) {
             if (!link || !link.p) link = await new Diag(signals, log).init();
-            if (!link.available) throw new Error('DME-interface niet beschikbaar');
+            if (!link.available) throw new Error('Diagnoseverbinding niet beschikbaar');
             return link.physical(DME, service, params, REQUEST_TIMEOUT_MS,
                 service === 0x01 ? (reply) => reply[0] === 0x41 && reply[1] === params[0]
                     : replyTo(service, params),
@@ -39,7 +39,7 @@ mgu.run({
             if (response && response[0] === 0x6F && response[1] === 0x60
                 && response[2] === flap && response[3] === params[0]) return;
             if (response && response[0] === 0x7F && response[1] === 0x2F) {
-                throw new Error('DME weigert (0x' + hex(response[2]) + ')');
+                throw new Error('Opdracht geweigerd (0x' + hex(response[2]) + ')');
             }
             throw new Error('geen bevestiging');
         }
@@ -86,7 +86,7 @@ mgu.run({
                         if (cancelled) break;
                         if (!holding) {
                             holding = true;
-                            status('Open houden: DME bevestigt opdracht').catch(error => log.warn(String(error)));
+                            status('Open houden: opdracht bevestigd').catch(error => log.warn(String(error)));
                         }
                         await new Promise((resolve) => {
                             const timer = setTimeout(() => endHold(), REFRESH_MS);
@@ -131,9 +131,9 @@ mgu.run({
             busy = true;
             try {
                 const reply = await request(0x22, [0x40, 0xC6]);
-                return status(reply && reply[0] === 0x62 ? 'DME: uitlezen gelukt' : 'DME: geen geldig antwoord');
+                return status(reply && reply[0] === 0x62 ? 'Diagnoseverbinding werkt' : 'Geen geldig antwoord van de motorregeleenheid');
             } catch (error) {
-                return status('DME-test: ' + error.message);
+                return status('Verbindingscontrole: ' + error.message);
             } finally {
                 busy = false;
             }

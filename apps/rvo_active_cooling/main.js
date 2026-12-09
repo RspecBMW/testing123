@@ -14,7 +14,6 @@ mgu.run({
         let busy = false;
         let cancelled = false;
         let endHold;
-        let armedUntil = 0;
         let holding = false;
 
         const status = (message) => ui.text('STATUS', message);
@@ -55,19 +54,12 @@ mgu.run({
         }
 
         function cancel() {
-            armedUntil = 0;
             cancelled = true;
             if (endHold) endHold();
         }
 
         ui.onClick('OPEN', async () => {
             if (busy) return;
-            if (Date.now() > armedUntil) {
-                armedUntil = Date.now() + 10000;
-                return status('Motor uit, in P, parkeerrem aan. Druk opnieuw op Open houden.');
-            }
-
-            armedUntil = 0;
             busy = true;
             cancelled = false;
             let attempted = false;

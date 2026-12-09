@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "id": "rvo_active_cooling",
+      "kind": "app",
+      "title": "Active Cooling",
+      "description": "Simulatie van de bovenste grilleklep met Open, Dicht en OEM.",
+      "version": "0.1.0",
+      "mguHmi": [
+        "ID7"
+      ],
+      "build": {
+        "python": "vendor/cauliflowermossgrape-idrive7-apps/kit/tools/build.py",
+        "args": [
+          "--app-root",
+          ".",
+          "--language",
+          "en",
+          "--omit-sdk",
+          "rvo_active_cooling"
+        ],
+        "output": "dist/rvo_active_cooling"
+      }
+    }
+  ]
+}

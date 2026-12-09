@@ -1,7 +1,7 @@
 'use strict';
 
 const mgu = require('./kit/mgu');
-const { Diag, replyTo } = require('./kit/diag');
+const { Diag, replyTo, hex } = require('./kit/diag');
 
 const DME = 0x12;
 const FLAPS = [0x13, 0x14];
@@ -24,7 +24,7 @@ mgu.run({
             return link.physical(DME, service, params, REQUEST_TIMEOUT_MS,
                 service === 0x01 ? (reply) => reply[0] === 0x41 && reply[1] === params[0]
                     : replyTo(service, params),
-                { hardTimeoutMs: REQUEST_TIMEOUT_MS });
+                { hardTimeoutMs: REQUEST_TIMEOUT_MS, callTimeoutMs: REQUEST_TIMEOUT_MS, maxRetries: 0 });
         }
 
         async function stationary() {
@@ -36,15 +36,19 @@ mgu.run({
 
         async function control(flap, params) {
             const response = await request(0x2F, [0x60, flap].concat(params));
-            return !!response && response[0] === 0x6F && response[1] === 0x60
-                && response[2] === flap && response[3] === params[0];
+            if (response && response[0] === 0x6F && response[1] === 0x60
+                && response[2] === flap && response[3] === params[0]) return;
+            if (response && response[0] === 0x7F && response[1] === 0x2F) {
+                throw new Error('DME weigert (0x' + hex(response[2]) + ')');
+            }
+            throw new Error('geen bevestiging');
         }
 
         async function release() {
             let success = true;
             for (const flap of FLAPS) {
                 try {
-                    if (!await control(flap, [0x00])) success = false;
+                    await control(flap, [0x00]);
                 } catch (error) {
                     success = false;
                     log.warn('OEM return: ' + error);
@@ -63,17 +67,23 @@ mgu.run({
             busy = true;
             cancelled = false;
             let attempted = false;
-            let opened = false;
-            let message = 'Test geannuleerd';
+            let message = 'Open houden gestopt';
             try {
                 if (!await stationary()) {
                     message = 'Test geblokkeerd: motor uit en stilstand vereist';
                 } else if (!cancelled) {
                     while (!cancelled) {
                         attempted = true;
-                        const first = await control(FLAPS[0], [0x03, 0x00, 0x64]);
-                        opened = first && !cancelled && await control(FLAPS[1], [0x03, 0x00, 0x64]);
-                        if (!opened || cancelled) break;
+                        for (const flap of FLAPS) {
+                            if (cancelled) break;
+                            try {
+                                await control(flap, [0x03, 0x00, 0x64]);
+                            } catch (error) {
+                                const phase = holding ? 'Herhalen' : 'Start';
+                                throw new Error(phase + ' 0x60' + hex(flap) + ': ' + error.message);
+                            }
+                        }
+                        if (cancelled) break;
                         if (!holding) {
                             holding = true;
                             status('Open houden: DME bevestigt opdracht').catch(error => log.warn(String(error)));
@@ -87,13 +97,10 @@ mgu.run({
                             break;
                         }
                     }
-                    if (message === 'Test geannuleerd') {
-                        message = cancelled ? 'Open houden gestopt' : 'Open-opdracht onvolledig';
-                    }
                 }
             } catch (error) {
                 log.warn('Open test: ' + error);
-                message = 'Open-test mislukt';
+                message = error.message;
             } finally {
                 if (attempted) {
                     message += await release() ? ' / OEM bevestigd' : ' / OEM NIET bevestigd';

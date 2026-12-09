@@ -6,7 +6,7 @@
       "kind": "app",
       "title": "Active Cooling",
       "description": "Beide grillekleppen open houden bij stilstand op de G21 M340i.",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "mguHmi": [
         "ID7"
       ],

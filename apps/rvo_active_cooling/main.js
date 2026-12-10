@@ -6,6 +6,7 @@ const { WIDTH, HEIGHT, draw } = require('./dashboard');
 
 const DME = 0x12;
 const FLAPS = [0x13, 0x14];
+const UPPER_CANDIDATE = FLAPS[0];
 const REFRESH_MS = 1000;
 const REQUEST_TIMEOUT_MS = 1200;
 const RELEASE_TIMEOUT_MS = 2500;
@@ -58,8 +59,8 @@ mgu.run({
             return false;
         }
 
-        async function release() {
-            let pending = FLAPS.slice();
+        async function release(flaps = FLAPS) {
+            let pending = flaps.slice();
             for (let attempt = 0; attempt < RELEASE_ATTEMPTS && pending.length; attempt++) {
                 const unconfirmed = [];
                 for (const flap of pending) {
@@ -126,6 +127,32 @@ mgu.run({
                 busy = false;
             }
             return status(message, releaseUnconfirmed ? 'unknown' : 'oem');
+        });
+
+        ui.onClick('TEST_UPPER', async () => {
+            if (busy) return;
+            if (releaseUnconfirmed) return status('OEM not confirmed. Restore BMW control first.');
+            busy = true;
+            cancelled = false;
+            let message;
+            try {
+                status('Watch which shutter moves.', 'upperTest');
+                const acknowledged = await control(UPPER_CANDIDATE, [0x03, 0x00, 0x64]);
+                message = acknowledged ? 'Single open command acknowledged' : 'No acknowledgement';
+                if (acknowledged && !cancelled) {
+                    await new Promise(resolve => {
+                        const timer = setTimeout(() => endHold(), 2000);
+                        endHold = () => { clearTimeout(timer); endHold = null; resolve(); };
+                    });
+                }
+            } catch (error) {
+                message = error.message;
+            } finally {
+                const restored = await release([UPPER_CANDIDATE]);
+                status(message + (restored ? ' / OEM confirmed' : ' / OEM NOT confirmed'),
+                    restored ? 'oem' : 'unknown');
+                busy = false;
+            }
         });
 
         ui.onClick('OEM', async () => {

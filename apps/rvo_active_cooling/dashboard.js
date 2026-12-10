@@ -49,6 +49,7 @@ function draw(cv, state, message) {
     const heading = {
         oem: 'BMW control',
         sending: 'Requesting open',
+        upperTest: 'Upper shutter test',
         acknowledged: 'Hold open',
         retrying: 'Retrying open',
         restoring: 'Restoring BMW control',

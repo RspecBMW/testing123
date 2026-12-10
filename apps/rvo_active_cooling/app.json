@@ -2,7 +2,7 @@
   "id": "rvo_active_cooling",
   "title": "Active Cooling",
   "description": "Hold both grille shutters open on the BMW G21 M340i.",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "license": "GPL-3.0-only",
   "loggingId": "ORAC",
   "mguHmi": [
@@ -19,6 +19,10 @@
         [
           "OPEN",
           "Hold open"
+        ],
+        [
+          "TEST_UPPER",
+          "Test upper shutter"
         ],
         [
           "OEM",

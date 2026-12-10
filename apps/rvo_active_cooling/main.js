@@ -115,10 +115,6 @@ mgu.run({
             }
         });
 
-        ui.onVisible((screen, shown) => {
-            if (screen === 'MAIN' && !shown) cancel();
-        });
-
         ui.onClick('DME_TEST', async () => {
             if (busy) return;
             busy = true;

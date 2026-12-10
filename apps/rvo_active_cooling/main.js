@@ -51,7 +51,9 @@ mgu.run({
             if (response && response[0] === 0x6F && response[1] === 0x60
                 && response[2] === flap && response[3] === params[0]) return true;
             if (response && response[0] === 0x7F && response[1] === 0x2F) {
-                throw new Error('Command rejected (0x' + hex(response[2]) + ')');
+                const error = new Error('Command rejected (0x' + hex(response[2]) + ')');
+                error.dmeRejected = true;
+                throw error;
             }
             return false;
         }
@@ -98,11 +100,13 @@ mgu.run({
                         try {
                             if (!await control(flap, [0x03, 0x00, 0x64])) missing.push('0x60' + hex(flap));
                         } catch (error) {
-                            throw new Error('Open 0x60' + hex(flap) + ': ' + error.message);
+                            if (error.dmeRejected) throw new Error('Open 0x60' + hex(flap) + ': ' + error.message);
+                            missing.push('0x60' + hex(flap));
+                            log.warn('Retrying open 0x60' + hex(flap) + ': ' + error.message);
                         }
                     }
                     if (cancelled) break;
-                    const current = missing.length ? 'Retrying open: no reply from ' + missing.join(', ')
+                    const current = missing.length ? 'Retrying open: communication interrupted for ' + missing.join(', ')
                         : 'Hold open: commands acknowledged';
                     if (lastStatus !== current) {
                         lastStatus = current;

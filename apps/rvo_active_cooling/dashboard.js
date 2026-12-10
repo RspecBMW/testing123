@@ -37,7 +37,7 @@ function shutter(cv, x, name, upper, state) {
         }
         cv.text('?', x + 372, top + 88, 52, COLORS.muted, { align: 'center', font: 'bold' });
     }
-    cv.text(state === 'acknowledged' ? 'OPEN COMMAND ACCEPTED' : 'POSITION UNKNOWN',
+    cv.text(state === 'acknowledged' ? 'OPEN COMMAND ACCEPTED' : state === 'automatic' ? 'BMW CONTROL' : 'POSITION UNKNOWN',
         x + 372, y + 258, 22, accent, { align: 'center', font: 'bold', spacing: 2 });
 }
 
@@ -49,7 +49,6 @@ function draw(cv, state, message) {
     const heading = {
         oem: 'BMW control',
         sending: 'Requesting open',
-        upperTest: 'Upper shutter test',
         acknowledged: 'Hold open',
         retrying: 'Retrying open',
         restoring: 'Restoring BMW control',
@@ -58,7 +57,7 @@ function draw(cv, state, message) {
     cv.text(heading[state], 44, 90, 43, COLORS.text, { font: 'bold' });
     cv.text('GRILLE SHUTTERS', 1556, 80, 20, COLORS.muted, { align: 'right', spacing: 2 });
     shutter(cv, 44, 'Upper shutter', true, state);
-    shutter(cv, 812, 'Lower shutter', false, state);
+    shutter(cv, 812, 'Lower shutter', false, 'automatic');
     cv.text(message, 44, 466, 24, state === 'unknown' || state === 'retrying' ? COLORS.amber : COLORS.text);
     cv.text('Command display only. Physical position is not measured.', 44, 502, 18, COLORS.muted);
     cv.text('GitHub: rspecbmw/testing123', 1556, 502, 18, COLORS.muted, { align: 'right' });

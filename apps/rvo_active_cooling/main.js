@@ -5,8 +5,7 @@ const { Diag, replyTo, hex } = require('./kit/diag');
 const { WIDTH, HEIGHT, draw } = require('./dashboard');
 
 const DME = 0x12;
-const FLAPS = [0x13, 0x14];
-const UPPER_CANDIDATE = FLAPS[0];
+const UPPER_SHUTTER = 0x13;
 const REFRESH_MS = 1000;
 const REQUEST_TIMEOUT_MS = 1200;
 const RELEASE_TIMEOUT_MS = 2500;
@@ -52,32 +51,27 @@ mgu.run({
             if (response && response[0] === 0x6F && response[1] === 0x60
                 && response[2] === flap && response[3] === params[0]) return true;
             if (response && response[0] === 0x7F && response[1] === 0x2F) {
-                const error = new Error('Command rejected (0x' + hex(response[2]) + ')');
+                const error = new Error(response[2] === 0x22 ? 'DME conditions not met (0x22)' : 'Command rejected (0x' + hex(response[2]) + ')');
                 error.dmeRejected = true;
                 throw error;
             }
             return false;
         }
 
-        async function release(flaps = FLAPS) {
-            let pending = flaps.slice();
-            for (let attempt = 0; attempt < RELEASE_ATTEMPTS && pending.length; attempt++) {
-                const unconfirmed = [];
-                for (const flap of pending) {
-                    try {
-                        if (!await control(flap, [0x00], RELEASE_TIMEOUT_MS)) unconfirmed.push(flap);
-                    } catch (error) {
-                        unconfirmed.push(flap);
-                        log.warn('OEM return: ' + error);
+        async function release() {
+            for (let attempt = 1; attempt <= RELEASE_ATTEMPTS; attempt++) {
+                try {
+                    if (await control(UPPER_SHUTTER, [0x00], RELEASE_TIMEOUT_MS)) {
+                        releaseUnconfirmed = false;
+                        return true;
                     }
+                } catch (error) {
+                    log.warn('OEM return: ' + error);
                 }
-                pending = unconfirmed;
-                if (pending.length && attempt + 1 < RELEASE_ATTEMPTS) {
-                    await new Promise(resolve => setTimeout(resolve, 300));
-                }
+                if (attempt < RELEASE_ATTEMPTS) await new Promise(resolve => setTimeout(resolve, 300));
             }
-            releaseUnconfirmed = pending.length > 0;
-            return !releaseUnconfirmed;
+            releaseUnconfirmed = true;
+            return false;
         }
 
         function cancel() {
@@ -91,27 +85,23 @@ mgu.run({
             busy = true;
             cancelled = false;
             let message = 'Hold open stopped';
-            status('Sending open commands to the DME.', 'sending');
+            status('Sending upper shutter open command.', 'sending');
             let lastStatus;
             try {
                 while (!cancelled) {
-                    const missing = [];
-                    for (const flap of FLAPS) {
-                        if (cancelled) break;
-                        try {
-                            if (!await control(flap, [0x03, 0x00, 0x64])) missing.push('0x60' + hex(flap));
-                        } catch (error) {
-                            if (error.dmeRejected) throw new Error('Open 0x60' + hex(flap) + ': ' + error.message);
-                            missing.push('0x60' + hex(flap));
-                            log.warn('Retrying open 0x60' + hex(flap) + ': ' + error.message);
-                        }
+                    let acknowledged = false;
+                    try {
+                        acknowledged = await control(UPPER_SHUTTER, [0x03, 0x00, 0x64]);
+                    } catch (error) {
+                        if (error.dmeRejected) throw error;
+                        log.warn('Retrying upper shutter: ' + error.message);
                     }
                     if (cancelled) break;
-                    const current = missing.length ? 'Retrying open: communication interrupted for ' + missing.join(', ')
-                        : 'Hold open: commands acknowledged';
+                    const current = acknowledged ? 'Upper shutter: open command acknowledged'
+                        : 'Retrying upper shutter: communication interrupted';
                     if (lastStatus !== current) {
                         lastStatus = current;
-                        status(current, missing.length ? 'retrying' : 'acknowledged');
+                        status(current, acknowledged ? 'acknowledged' : 'retrying');
                     }
                     await new Promise((resolve) => {
                         const timer = setTimeout(() => endHold(), REFRESH_MS);
@@ -127,32 +117,6 @@ mgu.run({
                 busy = false;
             }
             return status(message, releaseUnconfirmed ? 'unknown' : 'oem');
-        });
-
-        ui.onClick('TEST_UPPER', async () => {
-            if (busy) return;
-            if (releaseUnconfirmed) return status('OEM not confirmed. Restore BMW control first.');
-            busy = true;
-            cancelled = false;
-            let message;
-            try {
-                status('Watch which shutter moves.', 'upperTest');
-                const acknowledged = await control(UPPER_CANDIDATE, [0x03, 0x00, 0x64]);
-                message = acknowledged ? 'Single open command acknowledged' : 'No acknowledgement';
-                if (acknowledged && !cancelled) {
-                    await new Promise(resolve => {
-                        const timer = setTimeout(() => endHold(), 2000);
-                        endHold = () => { clearTimeout(timer); endHold = null; resolve(); };
-                    });
-                }
-            } catch (error) {
-                message = error.message;
-            } finally {
-                const restored = await release([UPPER_CANDIDATE]);
-                status(message + (restored ? ' / OEM confirmed' : ' / OEM NOT confirmed'),
-                    restored ? 'oem' : 'unknown');
-                busy = false;
-            }
         });
 
         ui.onClick('OEM', async () => {

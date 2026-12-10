@@ -22,6 +22,7 @@ mgu.run({
 
         let view = { mode: 'unknown', message: 'Select Hold open or Restore OEM.' };
         let painted;
+        const actions = {};
 
         function status(message, mode = view.mode) {
             view = { mode, message };
@@ -30,7 +31,7 @@ mgu.run({
         ctx.loop('MAIN', 4, async () => {
             if (painted === view) return;
             const frame = view;
-            await ui.image('MAIN_GFX', draw(ctx.canvas(WIDTH, HEIGHT), frame.mode, frame.message));
+            await ui.image('MAIN_GFX', draw(ctx.canvas(WIDTH, HEIGHT), frame.mode, frame.message, ctx.display.own() ? actions : null));
             painted = frame;
         });
         ctx.onLayout(() => { painted = undefined; });
@@ -79,12 +80,14 @@ mgu.run({
             if (endHold) endHold();
         }
 
-        ui.onClick('OPEN', async () => {
+        actions.OPEN = async () => {
             if (busy) return;
             if (releaseUnconfirmed) return status('OEM not confirmed. Restore BMW control first.');
             busy = true;
             cancelled = false;
             let message = 'Hold open stopped';
+            let rejected = false;
+            const startedAt = Date.now();
             status('Sending upper shutter open command.', 'sending');
             let lastStatus;
             try {
@@ -110,16 +113,17 @@ mgu.run({
                 }
             } catch (error) {
                 log.warn('Hold open: ' + error);
-                message = error.message;
+                rejected = Boolean(error.dmeRejected);
+                message = error.message + ' after ' + Math.round((Date.now() - startedAt) / 1000) + ' s';
             } finally {
                 status('Returning control to BMW.', 'restoring');
                 message += await release() ? ' / OEM confirmed' : ' / OEM NOT confirmed';
                 busy = false;
             }
-            return status(message, releaseUnconfirmed ? 'unknown' : 'oem');
-        });
+            return status(message, rejected ? 'rejected' : releaseUnconfirmed ? 'unknown' : 'oem');
+        };
 
-        ui.onClick('OEM', async () => {
+        actions.OEM = async () => {
             cancel();
             if (busy) return;
             busy = true;
@@ -130,9 +134,9 @@ mgu.run({
             } finally {
                 busy = false;
             }
-        });
+        };
 
-        ui.onClick('DME_TEST', async () => {
+        actions.DME_TEST = async () => {
             if (busy) return;
             busy = true;
             try {
@@ -143,6 +147,11 @@ mgu.run({
             } finally {
                 busy = false;
             }
-        });
+        };
+
+        for (const id of Object.keys(actions)) {
+            ui.onClick(id, actions[id]);
+            ctx.hideButton(id);
+        }
     },
 });

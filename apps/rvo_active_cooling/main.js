@@ -2,6 +2,7 @@
 
 const mgu = require('./kit/mgu');
 const { Diag, replyTo, hex } = require('./kit/diag');
+const { WIDTH, HEIGHT, draw } = require('./dashboard');
 
 const DME = 0x12;
 const FLAPS = [0x13, 0x14];
@@ -11,14 +12,31 @@ const RELEASE_TIMEOUT_MS = 2500;
 const RELEASE_ATTEMPTS = 3;
 
 mgu.run({
-    start({ ui, signals, log }) {
+    start(ctx) {
+        const { ui, signals, log } = ctx;
         let link;
         let busy = false;
         let cancelled = false;
         let endHold;
         let releaseUnconfirmed = false;
 
-        const status = (message) => ui.text('STATUS', message);
+        let view = { mode: 'unknown', message: 'Select Hold open or Restore OEM.' };
+        let painted;
+
+        function status(message, mode = view.mode) {
+            view = { mode, message };
+        }
+
+        ctx.loop('MAIN', 4, async () => {
+            if (painted === view) return;
+            const frame = view;
+            await ui.image('MAIN_GFX', draw(ctx.canvas(WIDTH, HEIGHT), frame.mode, frame.message));
+            painted = frame;
+        });
+        ctx.onLayout(() => { painted = undefined; });
+        ui.onVisible((screen, shown) => {
+            if (screen === 'MAIN' && shown) painted = undefined;
+        });
 
         async function request(service, params, timeoutMs = REQUEST_TIMEOUT_MS) {
             if (!link || !link.p) link = await new Diag(signals, log).init();
@@ -70,6 +88,7 @@ mgu.run({
             busy = true;
             cancelled = false;
             let message = 'Hold open stopped';
+            status('Sending open commands to the DME.', 'sending');
             let lastStatus;
             try {
                 while (!cancelled) {
@@ -87,7 +106,7 @@ mgu.run({
                         : 'Hold open: commands acknowledged';
                     if (lastStatus !== current) {
                         lastStatus = current;
-                        status(current).catch(error => log.warn(String(error)));
+                        status(current, missing.length ? 'retrying' : 'acknowledged');
                     }
                     await new Promise((resolve) => {
                         const timer = setTimeout(() => endHold(), REFRESH_MS);
@@ -98,10 +117,11 @@ mgu.run({
                 log.warn('Hold open: ' + error);
                 message = error.message;
             } finally {
+                status('Returning control to BMW.', 'restoring');
                 message += await release() ? ' / OEM confirmed' : ' / OEM NOT confirmed';
                 busy = false;
             }
-            return status(message);
+            return status(message, releaseUnconfirmed ? 'unknown' : 'oem');
         });
 
         ui.onClick('OEM', async () => {
@@ -109,7 +129,9 @@ mgu.run({
             if (busy) return;
             busy = true;
             try {
-                await status(await release() ? 'OEM confirmed by DME' : 'OEM NOT confirmed');
+                status('Returning control to BMW.', 'restoring');
+                const restored = await release();
+                status(restored ? 'OEM confirmed by DME' : 'OEM NOT confirmed', restored ? 'oem' : 'unknown');
             } finally {
                 busy = false;
             }

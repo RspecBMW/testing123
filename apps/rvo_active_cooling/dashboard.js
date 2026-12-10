@@ -10,23 +10,45 @@ const MUTED = '#B8C2CE';
 const BLUE = '#A9D0FF';
 const AMBER = '#F3CB82';
 
-function grille(cv, x, open) {
-    const y = 124;
-    const w = 352;
-    const h = 228;
-    cv.roundRect(x, y, w, h, 55, '#343E4A');
-    cv.strokeRoundRect(x + 2, y + 2, w - 4, h - 4, 53, 5, '#8C9AA8');
-    cv.roundRect(x + 12, y + 12, w - 24, h - 24, 42, '#080B10');
+// One half of the G21-inspired grille, from the top edge to the lower lip.
+const RIM = [
+    [0, 76, 329], [12, 31, 349], [33, 7, 359], [64, 0, 362],
+    [128, 24, 356], [170, 61, 349], [195, 115, 332], [203, 160, 300],
+];
+
+function outline(cv, x, y, mirrored, scale, color) {
+    const center = 181;
+    const px = v => x + center + (mirrored ? -1 : 1) * (v - center) * scale;
+    const py = v => y + 101 + (v - 101) * scale;
+    for (let i = 1; i < RIM.length; i++) {
+        const [top, left, right] = RIM[i - 1];
+        const [bottom, nextLeft, nextRight] = RIM[i];
+        const points = [
+            [px(left), py(top)], [px(right), py(top)],
+            [px(nextRight), py(bottom)], [px(nextLeft), py(bottom)],
+        ];
+        cv.quad(mirrored ? points.reverse() : points, color);
+    }
+}
+
+function grille(cv, x, mirrored, open) {
+    const y = 131;
+    outline(cv, x, y, mirrored, 1, '#9EACB9');
+    outline(cv, x, y, mirrored, 0.96, '#536170');
+    outline(cv, x, y, mirrored, 0.9, '#080B10');
 
     const bladeWidth = open ? 6 : 29;
-    for (let i = 0; i < 9; i++) {
-        const center = x + 44 + i * 33;
-        const inset = i === 0 || i === 8 ? 35 : i === 1 || i === 7 ? 27 : 21;
-        const left = center - bladeWidth / 2;
-        cv.roundRect(left, y + inset, bladeWidth, h - 2 * inset, 3,
-            open ? '#38546D' : '#26303A');
-        cv.line(left + 2, y + inset + 3, left + 2, y + h - inset - 3, 1,
-            open ? BLUE : '#485563');
+    const blades = [
+        [51, 60, 110], [83, 37, 143], [115, 28, 166], [147, 27, 180],
+        [179, 24, 181], [211, 24, 181], [243, 24, 181],
+        [275, 24, 178], [307, 24, 165], [332, 45, 136],
+    ];
+    for (const [offset, top, bottom] of blades) {
+        const center = x + (mirrored ? 362 - offset : offset);
+        const width = Math.min(bladeWidth, offset === 332 ? 20 : 29);
+        const left = center - width / 2;
+        cv.roundRect(left, y + top, width, bottom - top, 3, open ? '#38546D' : '#26303A');
+        cv.line(left + 2, y + top + 3, left + 2, y + bottom - 3, 1, open ? BLUE : '#485563');
     }
 }
 
@@ -48,8 +70,8 @@ function draw(cv, state, message, actions) {
     cv.roundRect(140, 55, 22, 6, 3, '#E32229');
     cv.text('Upper grille', 84, 100, 38, WHITE, {font: 'bold'});
 
-    grille(cv, 143, open);
-    grille(cv, 512, open);
+    grille(cv, 134, false, open);
+    grille(cv, 507, true, open);
     cv.text(open ? 'OPEN COMMAND ACCEPTED' : 'CLOSED ILLUSTRATION',
         504, 409, 23, open ? BLUE : MUTED, {align: 'center', font: 'bold', spacing: 2});
 

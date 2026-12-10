@@ -1,8 +1,8 @@
 {
   "id": "rvo_active_cooling",
   "title": "Active Cooling",
-  "description": "Hold the upper grille shutter open on the BMW G21 M340i.",
-  "version": "0.1.19",
+  "description": "Public test for BMW iDrive 7 vehicles with active grille shutters. Upper shutter control verified on the G21 M340i; other models unverified.",
+  "version": "0.1.20",
   "license": "GPL-3.0-only",
   "loggingId": "ORAC",
   "mguHmi": [

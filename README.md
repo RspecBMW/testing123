@@ -1,9 +1,15 @@
 # Active Cooling
 
-Bedient de bovenste grilleklep op de BMW G21 M340i met iDrive 7. Voeg in MGU Store bij Settings → Add source de bron `rspecbmw/testing123` toe en kies Branch `main`.
+Public test for BMWs with iDrive 7 and active grille shutters. Upper shutter control has been verified on one BMW G21 M340i xDrive. Other BMW models and DME variants are unverified.
 
-De onderste grilleklep blijft onder BMW-regeling. Kies **Hold open** om de openingsopdracht te herhalen zolang iDrive de app laat draaien. Dit werkt ook als je naar een ander scherm gaat. Bij een gemiste bevestiging probeert de app het opnieuw. Kies **Restore BMW control (OEM)** om te stoppen en de regeling terug te geven. Bij een expliciete weigering van de DME probeert de app ook de regeling terug te geven.
+## Install
 
-Een DME-bevestiging zegt dat de opdracht is geaccepteerd. De app meet de klepstand niet. Werking tijdens het rijden en automatische teruggave bij volledige uitval van iDrive of de verbinding zijn nog niet geverifieerd.
+In MGU Store, add the source `rspecbmw/testing123`, select the `main` branch, then install **Active Cooling**.
 
-De app valt onder GPL-3.0. De meegeleverde MGU App Kit heeft een eigen MIT-licentie in de vendor-map.
+## Controls
+
+**Hold open** repeatedly requests opening of the upper grille shutter while iDrive keeps the app running. **Restore OEM** hands control of that shutter back to BMW. The lower shutter stays under factory control.
+
+The dashboard illustrates the requested action and shows when the DME acknowledges it. It does not measure physical shutter position. The DME can reject the command with `0x22` (conditions not met), after which the app stops sending open requests and attempts to restore BMW control. The underlying condition and automatic recovery after a complete iDrive or connection failure are unverified.
+
+Unofficial community app. The app is GPL-3.0. The bundled MGU App Kit has its own MIT license in the vendor directory.

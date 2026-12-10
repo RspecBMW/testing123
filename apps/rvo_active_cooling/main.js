@@ -7,6 +7,8 @@ const DME = 0x12;
 const FLAPS = [0x13, 0x14];
 const REFRESH_MS = 1000;
 const REQUEST_TIMEOUT_MS = 1200;
+const RELEASE_TIMEOUT_MS = 2500;
+const RELEASE_ATTEMPTS = 3;
 
 mgu.run({
     start({ ui, signals, log }) {
@@ -15,16 +17,17 @@ mgu.run({
         let cancelled = false;
         let endHold;
         let holding = false;
+        let releaseUnconfirmed = false;
 
         const status = (message) => ui.text('STATUS', message);
 
-        async function request(service, params) {
+        async function request(service, params, timeoutMs = REQUEST_TIMEOUT_MS) {
             if (!link || !link.p) link = await new Diag(signals, log).init();
             if (!link.available) throw new Error('Diagnostic connection unavailable');
-            return link.physical(DME, service, params, REQUEST_TIMEOUT_MS,
+            return link.physical(DME, service, params, timeoutMs,
                 service === 0x01 ? (reply) => reply[0] === 0x41 && reply[1] === params[0]
                     : replyTo(service, params),
-                { hardTimeoutMs: REQUEST_TIMEOUT_MS, callTimeoutMs: REQUEST_TIMEOUT_MS, maxRetries: 0 });
+                { hardTimeoutMs: timeoutMs, callTimeoutMs: timeoutMs, maxRetries: 0 });
         }
 
         async function stationary() {
@@ -34,8 +37,8 @@ mgu.run({
                 && speed && speed[0] === 0x41 && speed[1] === 0x0D && speed[2] === 0;
         }
 
-        async function control(flap, params) {
-            const response = await request(0x2F, [0x60, flap].concat(params));
+        async function control(flap, params, timeoutMs) {
+            const response = await request(0x2F, [0x60, flap].concat(params), timeoutMs);
             if (response && response[0] === 0x6F && response[1] === 0x60
                 && response[2] === flap && response[3] === params[0]) return;
             if (response && response[0] === 0x7F && response[1] === 0x2F) {
@@ -45,16 +48,24 @@ mgu.run({
         }
 
         async function release() {
-            let success = true;
-            for (const flap of FLAPS) {
-                try {
-                    await control(flap, [0x00]);
-                } catch (error) {
-                    success = false;
-                    log.warn('OEM return: ' + error);
+            let pending = FLAPS.slice();
+            for (let attempt = 0; attempt < RELEASE_ATTEMPTS && pending.length; attempt++) {
+                const unconfirmed = [];
+                for (const flap of pending) {
+                    try {
+                        await control(flap, [0x00], RELEASE_TIMEOUT_MS);
+                    } catch (error) {
+                        unconfirmed.push(flap);
+                        log.warn('OEM return: ' + error);
+                    }
+                }
+                pending = unconfirmed;
+                if (pending.length && attempt + 1 < RELEASE_ATTEMPTS) {
+                    await new Promise(resolve => setTimeout(resolve, 300));
                 }
             }
-            return success;
+            releaseUnconfirmed = pending.length > 0;
+            return !releaseUnconfirmed;
         }
 
         function cancel() {
@@ -64,6 +75,7 @@ mgu.run({
 
         ui.onClick('OPEN', async () => {
             if (busy) return;
+            if (releaseUnconfirmed) return status('OEM not confirmed. Restore BMW control first.');
             busy = true;
             cancelled = false;
             let attempted = false;

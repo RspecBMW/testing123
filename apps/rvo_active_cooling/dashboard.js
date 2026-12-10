@@ -18,18 +18,15 @@ function grille(cv, x, open) {
     cv.strokeRoundRect(x + 2, y + 2, w - 4, h - 4, 53, 5, '#8C9AA8');
     cv.roundRect(x + 12, y + 12, w - 24, h - 24, 42, '#080B10');
 
-    for (let i = 0; i < 6; i++) {
-        const yy = y + 33 + i * 31;
-        const inset = i === 0 || i === 5 ? 41 : 23;
-        const length = w - inset * 2;
-        cv.roundRect(x + inset, yy, length, open ? 5 : 27, 3, open ? '#253E56' : '#26303A');
-        cv.line(x + inset + 4, yy + 2, x + w - inset - 4, yy + 2, 2, open ? BLUE : '#485563');
-    }
+    const bladeWidth = open ? 6 : 29;
     for (let i = 0; i < 9; i++) {
-        const xx = x + 43 + i * 33;
-        const inset = i === 0 || i === 8 ? 35 : 21;
-        cv.roundRect(xx, y + inset, 9, h - 2 * inset, 4, '#111821');
-        cv.line(xx + 2, y + inset + 3, xx + 2, y + h - inset - 3, 1, '#43515E');
+        const center = x + 44 + i * 33;
+        const inset = i === 0 || i === 8 ? 35 : i === 1 || i === 7 ? 27 : 21;
+        const left = center - bladeWidth / 2;
+        cv.roundRect(left, y + inset, bladeWidth, h - 2 * inset, 3,
+            open ? '#38546D' : '#26303A');
+        cv.line(left + 2, y + inset + 3, left + 2, y + h - inset - 3, 1,
+            open ? BLUE : '#485563');
     }
 }
 
@@ -67,7 +64,6 @@ function draw(cv, state, message, actions) {
     }
 
     cv.text(message, 44, 475, 24, warning ? AMBER : WHITE);
-    cv.text('Illustration only. Physical position is not measured.', 44, 507, 18, MUTED);
     cv.text('GitHub: rspecbmw/testing123', 1556, 507, 18, MUTED, {align: 'right'});
     return cv;
 }

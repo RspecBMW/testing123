@@ -6,7 +6,7 @@
       "kind": "app",
       "title": "Active Cooling",
       "description": "Hold the upper grille shutter open on the BMW G21 M340i.",
-      "version": "0.1.18",
+      "version": "0.1.19",
       "mguHmi": [
         "ID7"
       ],

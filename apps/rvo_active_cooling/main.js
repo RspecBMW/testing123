@@ -16,7 +16,6 @@ mgu.run({
         let busy = false;
         let cancelled = false;
         let endHold;
-        let holding = false;
         let releaseUnconfirmed = false;
 
         const status = (message) => ui.text('STATUS', message);
@@ -25,26 +24,18 @@ mgu.run({
             if (!link || !link.p) link = await new Diag(signals, log).init();
             if (!link.available) throw new Error('Diagnostic connection unavailable');
             return link.physical(DME, service, params, timeoutMs,
-                service === 0x01 ? (reply) => reply[0] === 0x41 && reply[1] === params[0]
-                    : replyTo(service, params),
+                replyTo(service, params),
                 { hardTimeoutMs: timeoutMs, callTimeoutMs: timeoutMs, maxRetries: 0 });
-        }
-
-        async function stationary() {
-            const rpm = await request(0x01, [0x0C]);
-            const speed = await request(0x01, [0x0D]);
-            return rpm && rpm[0] === 0x41 && rpm[1] === 0x0C && rpm[2] === 0 && rpm[3] === 0
-                && speed && speed[0] === 0x41 && speed[1] === 0x0D && speed[2] === 0;
         }
 
         async function control(flap, params, timeoutMs) {
             const response = await request(0x2F, [0x60, flap].concat(params), timeoutMs);
             if (response && response[0] === 0x6F && response[1] === 0x60
-                && response[2] === flap && response[3] === params[0]) return;
+                && response[2] === flap && response[3] === params[0]) return true;
             if (response && response[0] === 0x7F && response[1] === 0x2F) {
                 throw new Error('Command rejected (0x' + hex(response[2]) + ')');
             }
-            throw new Error('No acknowledgement');
+            return false;
         }
 
         async function release() {
@@ -53,7 +44,7 @@ mgu.run({
                 const unconfirmed = [];
                 for (const flap of pending) {
                     try {
-                        await control(flap, [0x00], RELEASE_TIMEOUT_MS);
+                        if (!await control(flap, [0x00], RELEASE_TIMEOUT_MS)) unconfirmed.push(flap);
                     } catch (error) {
                         unconfirmed.push(flap);
                         log.warn('OEM return: ' + error);
@@ -78,46 +69,36 @@ mgu.run({
             if (releaseUnconfirmed) return status('OEM not confirmed. Restore BMW control first.');
             busy = true;
             cancelled = false;
-            let attempted = false;
             let message = 'Hold open stopped';
+            let lastStatus;
             try {
-                if (!await stationary()) {
-                    message = 'Park with engine off to start';
-                } else if (!cancelled) {
-                    while (!cancelled) {
-                        attempted = true;
-                        for (const flap of FLAPS) {
-                            if (cancelled) break;
-                            try {
-                                await control(flap, [0x03, 0x00, 0x64]);
-                            } catch (error) {
-                                const phase = holding ? 'Refresh' : 'Start';
-                                throw new Error(phase + ' 0x60' + hex(flap) + ': ' + error.message);
-                            }
-                        }
+                while (!cancelled) {
+                    const missing = [];
+                    for (const flap of FLAPS) {
                         if (cancelled) break;
-                        if (!holding) {
-                            holding = true;
-                            status('Hold open: command acknowledged').catch(error => log.warn(String(error)));
-                        }
-                        await new Promise((resolve) => {
-                            const timer = setTimeout(() => endHold(), REFRESH_MS);
-                            endHold = () => { clearTimeout(timer); endHold = null; resolve(); };
-                        });
-                        if (!cancelled && !await stationary()) {
-                            message = 'Stopped: vehicle no longer stationary or engine status unknown';
-                            break;
+                        try {
+                            if (!await control(flap, [0x03, 0x00, 0x64])) missing.push('0x60' + hex(flap));
+                        } catch (error) {
+                            throw new Error('Open 0x60' + hex(flap) + ': ' + error.message);
                         }
                     }
+                    if (cancelled) break;
+                    const current = missing.length ? 'Retrying open: no reply from ' + missing.join(', ')
+                        : 'Hold open: commands acknowledged';
+                    if (lastStatus !== current) {
+                        lastStatus = current;
+                        status(current).catch(error => log.warn(String(error)));
+                    }
+                    await new Promise((resolve) => {
+                        const timer = setTimeout(() => endHold(), REFRESH_MS);
+                        endHold = () => { clearTimeout(timer); endHold = null; resolve(); };
+                    });
                 }
             } catch (error) {
-                log.warn('Open test: ' + error);
+                log.warn('Hold open: ' + error);
                 message = error.message;
             } finally {
-                if (attempted) {
-                    message += await release() ? ' / OEM confirmed' : ' / OEM NOT confirmed';
-                }
-                holding = false;
+                message += await release() ? ' / OEM confirmed' : ' / OEM NOT confirmed';
                 busy = false;
             }
             return status(message);
